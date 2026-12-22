@@ -1,0 +1,68 @@
+name: 毎日のバックアップ
+
+# お客さま用の DB を毎日まるごと保存する（pg_dump → 暗号化 → このリポジトリの Actions に30日間保管）。
+# リポジトリは公開なので、ファイルは必ず暗号化する（合言葉を知らない人は開けない）。
+#
+# 必要な Secrets（Settings → Secrets and variables → Actions）：
+#   BACKUP_DATABASE_URL … お客さま用の DB の接続文字列（Neon の「Direct connection」。プーラーを通さないもの）
+#   BACKUP_PASSPHRASE   … 暗号化の合言葉（20文字以上。なくすと復元できないので、パスワード管理ツールなどに控える）
+# どちらかが無いときは何もしない（デモだけの間は設定しなくてよい）。
+# 復元の手順は docs/OPERATIONS.md。
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 毎日 3:00（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 設定の確認
+        id: check
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$PASS" ]; then
+            echo "::notice::BACKUP_DATABASE_URL と BACKUP_PASSPHRASE が設定されていないため、バックアップは行いません"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ ${#PASS} -lt 20 ]; then
+            echo "::error::BACKUP_PASSPHRASE は20文字以上にしてください"
+            exit 1
+          fi
+
+      - name: DB をまるごと書き出して暗号化
+        if: steps.check.outputs.skip != 'true'
+        env:
+          URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          STAMP=$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          # pg_dump は DB と同じか新しい版を使う（新しい版は古い DB も書き出せる）。channel_binding は libpq なので外さなくてよい
+          docker run --rm -e URL postgres:17 sh -c 'pg_dump --format=custom --no-owner "$URL"' > out/flowdesk.dump
+          test -s out/flowdesk.dump
+          echo "$PASS" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            --output "out/flowdesk-$STAMP.dump.gpg" out/flowdesk.dump
+          rm out/flowdesk.dump
+          ls -l out
+
+      - name: 保管（30日間）
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: flowdesk-backup-${{ env.STAMP }}
+          path: out/*.gpg
+          retention-days: 30
+          if-no-files-found: error

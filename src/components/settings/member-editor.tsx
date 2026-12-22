@@ -1,13 +1,14 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, UserPlus } from "lucide-react";
+import { KeyRound, Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "@/components/common/form-field";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { addMember, updateMember } from "@/lib/actions/settings";
+import { addMember, resetMemberPassword, updateMember } from "@/lib/actions/settings";
 import { safeAction } from "@/lib/client/safe-action";
 import { ORG_ROLES, ROLE_LABEL, type OrgRole } from "@/lib/domain/labels";
 
@@ -28,7 +29,7 @@ export function MemberEditor({ members, currentUserId, isDemo }: { members: Memb
     <div className="grid gap-5">
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full min-w-[560px] text-sm">
-          <thead className="bg-muted/60 text-xs text-muted-foreground"><tr><th className="px-4 py-2 text-left">氏名</th><th className="px-4 py-2 text-left">役割</th><th className="px-4 py-2 text-left">状態</th></tr></thead>
+          <thead className="bg-muted/60 text-xs text-muted-foreground"><tr><th className="px-4 py-2 text-left">氏名</th><th className="px-4 py-2 text-left">役割</th><th className="px-4 py-2 text-left">状態</th>{!isDemo && <th className="px-4 py-2 text-left"><span className="sr-only">パスワード</span></th>}</tr></thead>
           <tbody className="divide-y">
             {members.map((m) => (
               <tr key={m.id} className={m.isActive ? "" : "text-muted-foreground"}>
@@ -43,6 +44,7 @@ export function MemberEditor({ members, currentUserId, isDemo }: { members: Memb
                     {m.isActive ? "利用中" : "停止中"}
                   </label>
                 </td>
+                {!isDemo && <td className="px-4 py-2.5 text-right">{m.id !== currentUserId && <ResetPassword member={m} />}</td>}
               </tr>
             ))}
           </tbody>
@@ -84,5 +86,47 @@ function AddMember() {
       </div>
       <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus />}追加する</Button></div>
     </form>
+  );
+}
+
+/** パスワードを忘れたメンバーのために、管理者が新しいパスワードを決める */
+function ResetPassword({ member }: { member: Member }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" onClick={() => { setPassword(""); setError(undefined); setOpen(true); }}>
+        <KeyRound />パスワード再設定
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form noValidate onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            const r = await safeAction(() => resetMemberPassword({ user_id: member.id, password }));
+            setBusy(false);
+            if (!r.ok) { setError(r.fieldErrors?.password ?? r.error); return; }
+            setOpen(false);
+            toast.success(`${member.name}さんのパスワードを再設定しました。新しいパスワードを本人に伝えてください`);
+          }}>
+            <DialogHeader>
+              <DialogTitle>{member.name}さんのパスワードを再設定</DialogTitle>
+              <DialogDescription>新しいパスワードを決めて、本人に伝えてください。{member.name}さんは、すべての端末でいったんログアウトされます。</DialogDescription>
+            </DialogHeader>
+            <div className="my-4">
+              <Field label="新しいパスワード" htmlFor={`reset_${member.id}`} required error={error} hint="12文字以上">
+                <Input id={`reset_${member.id}`} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>やめる</Button>
+              <Button type="submit" disabled={busy}>{busy && <Loader2 className="animate-spin" aria-hidden />}再設定する</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

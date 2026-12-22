@@ -1,4 +1,5 @@
 import "server-only";
+import { appMode, type AppMode } from "./mode";
 
 /** サーバー専用の環境変数。足りなければ使うときに分かるようにする。 */
 function required(name: string): string {
@@ -13,6 +14,12 @@ function positiveInt(name: string, fallback: number): number {
 }
 
 export const serverEnv = {
+  get mode(): AppMode {
+    return appMode();
+  },
+  get demoEnabled() {
+    return appMode() === "demo";
+  },
   get databaseUrl() {
     return required("DATABASE_URL");
   },

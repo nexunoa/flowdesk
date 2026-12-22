@@ -4,7 +4,7 @@ import { z } from "zod";
 import { asCurrentUser } from "@/lib/auth";
 import { ORG_ROLES } from "@/lib/domain/labels";
 import { hashPassword } from "@/lib/password";
-import { memberSchema, settingsSchema, sourcesSchema, stagesSchema, tagsSchema, type SettingsInput } from "@/lib/validation";
+import { memberSchema, passwordResetSchema, settingsSchema, sourcesSchema, stagesSchema, tagsSchema, type SettingsInput } from "@/lib/validation";
 import { run, uuidSchema, validate } from "./helpers";
 import type { ActionResult } from "./result";
 
@@ -116,5 +116,23 @@ export async function updateMember(userId: string, role: (typeof ORG_ROLES)[numb
   }));
   if (!r.ok) return r.result;
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** メンバーのパスワードを再設定する（管理者。そのメンバーはすべての端末でログアウトされる） */
+export async function resetMemberPassword(input: z.input<typeof passwordResetSchema>): Promise<ActionResult> {
+  const v = validate(passwordResetSchema, input);
+  if (!v.ok) return v.result;
+  const r = await run(async () => {
+    const hash = await hashPassword(v.data.password);
+    await asCurrentUser(async (tx, user) => {
+      if (user.role !== "admin") throw denied();
+      if (v.data.user_id === user.userId) {
+        throw Object.assign(new Error("自分のパスワードは、右上のメニューの「パスワードの変更」から変えてください"), { code: "42501" });
+      }
+      await tx`select public.admin_reset_member_password(${v.data.user_id}, ${hash})`;
+    });
+  });
+  if (!r.ok) return r.result;
   return { ok: true };
 }
