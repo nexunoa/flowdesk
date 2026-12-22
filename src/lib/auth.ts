@@ -28,6 +28,12 @@ export type CurrentUser = {
   isAnonymous: boolean;
   /** 管理者・マネージャー（チーム全体を見る） */
   isManager: boolean;
+  /** 利用できる期限（お試し・契約の終わり。null は期限なし） */
+  serviceEndsAt: Date | null;
+  /** 期限を過ぎている（画面は「ご利用期間が終了しました」になる） */
+  serviceEnded: boolean;
+  /** 期限までの日数（切り上げ。期限なしは null） */
+  serviceDaysLeft: number | null;
   settings: OrgSettings;
 };
 
@@ -36,11 +42,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await readSession();
   if (!session) return null;
   const rows = await asUser(session.id, (tx) => tx<{
-    role: OrgRole; organization_id: string; organization_name: string; display_name: string; title: string | null; is_demo: boolean;
+    role: OrgRole; organization_id: string; organization_name: string; display_name: string; title: string | null; is_demo: boolean; service_ends_at: Date | null;
     industry: string; timezone: string; currency: string; unanswered_hours: number; quote_follow_days: number; no_contact_days: number;
     first_response_target_hours: number; inquiry_categories: string[]; deal_types: string[]; priority_labels: Partial<PriorityLabels>; auto_tasks: boolean;
   }[]>`
-    select m.role, o.id organization_id, o.name organization_name, p.display_name, p.title, o.is_demo,
+    select m.role, o.id organization_id, o.name organization_name, p.display_name, p.title, o.is_demo, o.service_ends_at,
            s.industry, s.timezone, s.currency, s.unanswered_hours, s.quote_follow_days, s.no_contact_days, s.first_response_target_hours,
            s.inquiry_categories, s.deal_types, s.priority_labels, s.auto_tasks
       from organizations o
@@ -60,6 +66,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     isDemo: row.is_demo,
     isAnonymous: session.isAnonymous,
     isManager: row.role === "admin" || row.role === "manager",
+    serviceEndsAt: row.service_ends_at,
+    serviceEnded: !!row.service_ends_at && row.service_ends_at.getTime() <= Date.now(),
+    serviceDaysLeft: row.service_ends_at ? Math.max(0, Math.ceil((row.service_ends_at.getTime() - Date.now()) / 86_400_000)) : null,
     settings: {
       industry: row.industry,
       timezone: row.timezone,
@@ -76,9 +85,15 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
-export async function requireUser(): Promise<CurrentUser> {
+type RequireOptions = {
+  /** 利用期間が終わっていても通す（終了の案内画面と、全データの書き出しだけ） */
+  allowEnded?: boolean;
+};
+
+export async function requireUser(opts: RequireOptions = {}): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.serviceEnded && !opts.allowEnded) redirect("/expired");
   return user;
 }
 
@@ -90,7 +105,7 @@ export async function requireRole(roles: OrgRole[]): Promise<CurrentUser> {
 }
 
 /** ログイン中の利用者として RLS 付きで実行（データ取得と Server Actions の入口） */
-export async function asCurrentUser<T>(fn: (tx: Tx, user: CurrentUser) => Promise<T>): Promise<T> {
-  const user = await requireUser();
+export async function asCurrentUser<T>(fn: (tx: Tx, user: CurrentUser) => Promise<T>, opts: RequireOptions = {}): Promise<T> {
+  const user = await requireUser(opts);
   return asUser(user.userId, (tx) => fn(tx, user), user.organizationId);
 }

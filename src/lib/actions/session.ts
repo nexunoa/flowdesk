@@ -10,8 +10,12 @@ import {
   type DemoPersona,
 } from "@/lib/demo/sandbox";
 import { serverEnv } from "@/lib/env";
-import { verifyPassword } from "@/lib/password";
-import { endSession, readSession, record, startSession, underLimit } from "@/lib/session";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { passwordChangeSchema } from "@/lib/validation";
+import { run, validate } from "./helpers";
+import type { ActionResult } from "./result";
+import { asUser } from "@/lib/db";
+import { currentTokenHash, endSession, readSession, record, startSession, underLimit } from "@/lib/session";
 
 export type SessionActionResult = { ok: true } | { ok: false; error: string };
 
@@ -61,6 +65,7 @@ export async function signInWithPassword(input: z.infer<typeof loginSchema>): Pr
 
 /** デモを開始する：訪問者専用のデモ組織を作り、選んだ役割の社員としてログインする */
 export async function startDemo(persona: DemoPersona): Promise<SessionActionResult> {
+  if (!serverEnv.demoEnabled) return { ok: false, error: "このサイトではデモを利用できません" };
   if (!DEMO_PERSONAS.includes(persona)) return { ok: false, error: "不正な操作です" };
   const current = await getCurrentUser();
   if (current?.isDemo) redirect("/dashboard");
@@ -115,4 +120,28 @@ export async function resetDemo(): Promise<void> {
   await startSession(demo.userId, { ttlMs: DEMO_TTL_HOURS * 3600_000, organizationId: demo.organizationId });
   revalidatePath("/", "layout");
   redirect("/dashboard");
+}
+
+/**
+ * 自分のパスワードを変える。今のパスワードを確かめてから保存し、この端末以外のセッションは消す。
+ * 利用期間が終わっていても変えられる（全データの書き出しのためにログインする管理者のため）。
+ */
+export async function changePassword(input: z.input<typeof passwordChangeSchema>): Promise<ActionResult> {
+  const v = validate(passwordChangeSchema, input);
+  if (!v.ok) return v.result;
+  const session = await readSession();
+  if (!session) redirect("/login");
+  if (session.isAnonymous) return { ok: false, error: "デモ環境ではパスワードを変更できません" };
+  const bucket = `password:user:${session.id}`;
+  if (!(await underLimit(bucket, LIMITS.loginEmail.max, LIMITS.loginEmail.minutes))) return { ok: false, error: TOO_MANY };
+  const [user] = await db()<{ encrypted_password: string | null }[]>`select encrypted_password from app_auth.users where id = ${session.id}`;
+  if (!(await verifyPassword(v.data.current_password, user?.encrypted_password))) {
+    await record(bucket);
+    return { ok: false, error: "今のパスワードが正しくありません", fieldErrors: { current_password: "今のパスワードが正しくありません" } };
+  }
+  const hash = await hashPassword(v.data.new_password);
+  const keep = await currentTokenHash();
+  const r = await run(() => asUser(session.id, (tx) => tx`select public.change_own_password(${hash}, ${keep ?? ""})`, session.organizationId));
+  if (!r.ok) return r.result;
+  return { ok: true };
 }

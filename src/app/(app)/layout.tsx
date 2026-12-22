@@ -1,5 +1,6 @@
 import { DemoBanner } from "@/components/layout/demo-banner";
 import { Header } from "@/components/layout/header";
+import { ServiceBanner } from "@/components/layout/service-banner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { asCurrentUser, requireUser } from "@/lib/auth";
 import { loadAlertInput } from "@/lib/data/facts";
@@ -19,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar organizationName={user.organizationName} role={user.role} badges={badges} />
       <div className="flex min-h-dvh flex-col lg:pl-60">
         {user.isDemo && <DemoBanner role={user.role} />}
+        {!user.isDemo && user.serviceEndsAt && <ServiceBanner endsAt={user.serviceEndsAt} days={user.serviceDaysLeft ?? 0} isAdmin={user.role === "admin"} />}
         <Header
           displayName={user.displayName}
           title={user.title}

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { BellRing, ChartPie, GitMerge, Inbox } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { getCurrentUser } from "@/lib/auth";
+import { serverEnv } from "@/lib/env";
 import { LoginPanel } from "./login-panel";
 
 export const metadata = { title: "ログイン" };
@@ -17,6 +18,7 @@ const FEATURES = [
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect("/dashboard");
+  const demoEnabled = serverEnv.demoEnabled;
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
@@ -46,13 +48,13 @@ export default async function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-sidebar-muted">表示されるデータはすべて架空のデモデータです。</p>
+        {demoEnabled && <p className="text-xs text-sidebar-muted">表示されるデータはすべて架空のデモデータです。</p>}
       </section>
 
       <section className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <Link href="/" aria-label="紹介ページへ" className="mb-8 inline-block lg:hidden"><Logo /></Link>
-          <LoginPanel />
+          <LoginPanel demoEnabled={demoEnabled} />
           <p className="mt-8 text-center text-sm">
             <Link href="/" className="text-brand underline-offset-4 hover:underline">このシステムについて（導入効果・機能の紹介）</Link>
           </p>
