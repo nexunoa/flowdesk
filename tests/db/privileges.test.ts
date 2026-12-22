@@ -63,7 +63,7 @@ describe("権限の一覧", () => {
       // トリガー関数（呼び出し元の権限で動くもの）
       "app_private.activity_user", "app_private.bulk_loading", "app_private.enforce_member_owner", "app_private.keep_one_admin",
       "app_private.set_created_by", "app_private.task_completed_at", "app_private.touch_updated_at",
-      "public.admin_add_member", "public.convert_inquiry", "public.current_org_id", "public.current_org_role", "public.is_org_manager", "public.org_today",
+      "public.admin_add_member", "public.admin_reset_member_password", "public.change_own_password", "public.convert_inquiry", "public.current_org_id", "public.current_org_role", "public.is_org_manager", "public.org_today",
     ]);
   });
 });

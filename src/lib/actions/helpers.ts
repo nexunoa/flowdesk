@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import type { ActionResult } from "./result";
 import { toFieldErrors, toUserMessage } from "./errors";
@@ -17,6 +18,8 @@ export async function run<T>(fn: () => Promise<T>, fallback?: string): Promise<{
   try {
     return { ok: true, value: await fn() };
   } catch (e) {
+    // ログイン切れ・利用期間の終了による画面移動（redirect）は、そのまま Next.js に任せる
+    unstable_rethrow(e);
     return { ok: false, result: { ok: false, error: toUserMessage(e, fallback) } };
   }
 }

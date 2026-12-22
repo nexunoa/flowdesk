@@ -200,3 +200,19 @@ export const memberSchema = z.object({
   role: z.enum(ORG_ROLES),
   password: z.string().min(12, "パスワードは12文字以上にしてください").max(100),
 });
+
+const newPassword = z.string().min(12, "パスワードは12文字以上にしてください").max(100, "パスワードは100文字以内にしてください");
+
+/** 自分のパスワードの変更 */
+export const passwordChangeSchema = z.object({
+  current_password: z.string().min(1, "今のパスワードを入力してください").max(200),
+  new_password: newPassword,
+  confirm_password: z.string(),
+}).refine((v) => v.new_password === v.confirm_password, { path: ["confirm_password"], message: "確認用のパスワードが一致しません" })
+  .refine((v) => v.new_password !== v.current_password, { path: ["new_password"], message: "今と違うパスワードにしてください" });
+
+/** 管理者によるメンバーのパスワードの再設定 */
+export const passwordResetSchema = z.object({
+  user_id: z.uuid(),
+  password: newPassword,
+});

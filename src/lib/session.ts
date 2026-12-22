@@ -55,6 +55,12 @@ export async function readSession(): Promise<SessionInfo | null> {
   return row ? { id: row.id, isAnonymous: row.is_anonymous, organizationId: row.organization_id } : null;
 }
 
+/** この端末のセッションの値の SHA-256（パスワード変更で、この端末だけログインしたままにする） */
+export async function currentTokenHash(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token && SESSION_TOKEN_PATTERN.test(token) ? hashToken(token) : null;
+}
+
 /** ログアウト：DB のセッションを消し、Cookie も消す */
 export async function endSession(): Promise<void> {
   const store = await cookies();

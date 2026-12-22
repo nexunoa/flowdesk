@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { GeneralForm } from "@/components/settings/general-form";
 import { SourceEditor, StageEditor, TagEditor } from "@/components/settings/list-editors";
 import { MemberEditor } from "@/components/settings/member-editor";
+import { DataExport } from "@/components/settings/data-export";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireRole } from "@/lib/auth";
 import { getLookups } from "@/lib/data/lookups";
@@ -9,7 +10,7 @@ import type { SettingsInput } from "@/lib/validation";
 
 export const metadata = { title: "設定" };
 
-const TABS = [["company", "会社・種別・優先度"], ["alerts", "アラート条件"], ["stages", "案件ステータス・確度"], ["sources", "問い合わせ経路"], ["tags", "顧客タグ"], ["members", "メンバー・権限"]] as const;
+const TABS = [["company", "会社・種別・優先度"], ["alerts", "アラート条件"], ["stages", "案件ステータス・確度"], ["sources", "問い合わせ経路"], ["tags", "顧客タグ"], ["members", "メンバー・権限"], ["data", "データの書き出し"]] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireRole(["admin"]);
@@ -40,6 +41,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </TabsContent>
         <TabsContent value="sources"><SourceEditor initial={lookups.sources.map((s) => ({ id: s.id, name: s.name, is_active: s.isActive }))} /></TabsContent>
         <TabsContent value="tags"><TagEditor initial={lookups.tags.map((t) => ({ id: t.id, name: t.name, color: t.color }))} /></TabsContent>
+        <TabsContent value="data"><DataExport isDemo={user.isDemo} /></TabsContent>
         <TabsContent value="members"><MemberEditor members={lookups.members} currentUserId={user.userId} isDemo={user.isDemo} /></TabsContent>
       </Tabs>
     </div>

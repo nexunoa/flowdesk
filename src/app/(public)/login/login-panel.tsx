@@ -25,7 +25,8 @@ const PERSONAS: { persona: DemoPersona; icon: typeof UserRound; title: string; t
   { persona: "member", icon: UserRound, title: "一般担当者として体験", text: "営業の鈴木さん：自分の問い合わせ・案件・タスクと対応履歴" },
 ];
 
-export function LoginPanel() {
+/** demoEnabled が false（お客さま用）のときは、デモの体験ボタンを出さずにログインだけにする */
+export function LoginPanel({ demoEnabled = true }: { demoEnabled?: boolean }) {
   const [pending, setPending] = useState<DemoPersona | null>(null);
   const [, startTransition] = useTransition();
   const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
@@ -50,49 +51,55 @@ export function LoginPanel() {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold tracking-tight">デモを体験する</h2>
-      <p className="text-keep mt-1.5 text-sm text-muted-foreground">
-        登録は不要です。あなた専用のデモ環境（架空の「株式会社NextWorks」・社員8名・過去6か月分のデータ）がすぐに作られます。体験中も画面の上で役割を切り替えられます。
-      </p>
+      {demoEnabled ? (
+        <>
+          <h2 className="text-2xl font-bold tracking-tight">デモを体験する</h2>
+          <p className="text-keep mt-1.5 text-sm text-muted-foreground">
+            登録は不要です。あなた専用のデモ環境（架空の「株式会社NextWorks」・社員8名・過去6か月分のデータ）がすぐに作られます。体験中も画面の上で役割を切り替えられます。
+          </p>
 
-      <div className="mt-6 grid gap-3">
-        {PERSONAS.map((item, i) => (
-          <button
-            key={item.persona}
-            type="button"
-            onClick={() => demo(item.persona)}
-            disabled={busy}
-            className={cn(
-              "group flex items-center gap-4 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] hover:border-brand/60 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
-              i === 0 && "border-brand/40",
-            )}
-          >
-            <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg", i === 0 ? "bg-brand text-white" : "bg-primary text-primary-foreground")}>
-              <item.icon className="size-5" aria-hidden />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">{item.title}</div>
-              <div className="text-keep text-sm text-muted-foreground">{item.text}</div>
-            </div>
-            {pending === item.persona ? (
-              <Loader2 className="size-5 animate-spin text-brand" aria-label="準備中" />
-            ) : (
-              <ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
-            )}
-          </button>
-        ))}
-      </div>
-      {pending && (
-        <p className="mt-3 text-center text-sm text-muted-foreground" aria-live="polite">
-          デモ用の組織（問い合わせ 約170件・案件 約80件）を準備しています…
-        </p>
+          <div className="mt-6 grid gap-3">
+            {PERSONAS.map((item, i) => (
+              <button
+                key={item.persona}
+                type="button"
+                onClick={() => demo(item.persona)}
+                disabled={busy}
+                className={cn(
+                  "group flex items-center gap-4 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] hover:border-brand/60 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
+                  i === 0 && "border-brand/40",
+                )}
+              >
+                <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg", i === 0 ? "bg-brand text-white" : "bg-primary text-primary-foreground")}>
+                  <item.icon className="size-5" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{item.title}</div>
+                  <div className="text-keep text-sm text-muted-foreground">{item.text}</div>
+                </div>
+                {pending === item.persona ? (
+                  <Loader2 className="size-5 animate-spin text-brand" aria-label="準備中" />
+                ) : (
+                  <ArrowRight className="size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+                )}
+              </button>
+            ))}
+          </div>
+          {pending && (
+            <p className="mt-3 text-center text-sm text-muted-foreground" aria-live="polite">
+              デモ用の組織（問い合わせ 約170件・案件 約80件）を準備しています…
+            </p>
+          )}
+
+          <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground">
+            <Separator className="flex-1" />
+            アカウントをお持ちの方
+            <Separator className="flex-1" />
+          </div>
+        </>
+      ) : (
+        <h2 className="mb-6 text-2xl font-bold tracking-tight">ログイン</h2>
       )}
-
-      <div className="my-8 flex items-center gap-3 text-xs text-muted-foreground">
-        <Separator className="flex-1" />
-        アカウントをお持ちの方
-        <Separator className="flex-1" />
-      </div>
 
       <form onSubmit={onSubmit} className="grid gap-4" noValidate>
         <div className="grid gap-1.5">

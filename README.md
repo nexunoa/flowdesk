@@ -162,6 +162,12 @@ npm run test:e2e                  # ブラウザでの E2E（PC とスマート�
 
 Supabase を使う場合は、Connection pooling（Transaction）の接続文字列を `DATABASE_URL`、Direct を `DATABASE_URL_UNPOOLED` に設定します。
 
+### お客さまに提供する（お客さま用の環境）
+
+公開デモとは別の Vercel プロジェクト・別の DB に、`FLOWDESK_MODE=service` で公開します（デモ・見本の組織なし、ログインだけ）。
+会社の作成（`npm run org -- create`）、お試し・契約の期限、パスワードの再設定、全データの書き出し（ZIP）、毎日の暗号化バックアップと復元の手順は
+[docs/OPERATIONS.md](docs/OPERATIONS.md) にまとめています。
+
 ## 将来の拡張
 
 - 問い合わせフォーム・メールの自動取り込み（Webhook・受信メールの解析）
